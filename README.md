@@ -5,7 +5,7 @@ Finance de marché · modèle de taux · risque de contrepartie · simulation Mo
 
 ![Profil d'exposition du swap payeur à 10 ans](figures/profil_exposition.png)
 
-📄 [Rapport PDF (6 pages)](rapport/rapport.pdf) · 🇬🇧 English version: [xva-interest-rate-swap](https://github.com/Ashraf-Parasha/xva-interest-rate-swap)
+📄 [Rapport PDF (6 pages)](rapport/rapport.pdf) · 🇬🇧 [Version anglaise de ce projet](https://github.com/Ashraf-Parasha/xva-interest-rate-swap)
 
 ## Problématique
 
@@ -40,8 +40,8 @@ seuil de collatéral à 1 % du nominal en efface **78 %**, et une dépendance d�
 
 ## Résultats
 
-Paramètres illustratifs : `a = 0,10`, `b = 3 %`, `sigma = 1 %`, `r0 = 2,5 %` ; spread de la contrepartie 150 pb,
-de la banque 60 pb, recouvrement 40 % ; spreads de financement 50 / 20 pb. Graine 42.
+Paramètres illustratifs : `a = 0,10`, `b = 3 %`, `sigma = 1 %`, `r0 = 2,5 %` ; écart de crédit de la contrepartie 150 pb,
+de la banque 60 pb, recouvrement 40 % ; écarts de financement 50 / 20 pb. Graine 42.
 
 | Contrôle | Valeur |
 |---|---|
@@ -105,4 +105,4 @@ J. Gregory (2020), *The xVA Challenge*, 4e édition, Wiley.
 
 ---
 
-Bilal Ashraf · Master Ingénierie Mathématique, Université Côte d'Azur
+Bilal Ashraf · Master en Ingénierie Mathématique, Université Côte d'Azur
