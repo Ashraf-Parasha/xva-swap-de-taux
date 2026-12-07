@@ -1,0 +1,342 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{rapport-ash}
+\usepgfplotslibrary{fillbetween}
+
+\begin{document}
+\titrerapport{Combien coûte le risque de défaut sur un swap de taux ?}
+  {CVA, DVA et FVA d'un swap payeur à 10 ans par Monte-Carlo dans le modèle de Vasicek}{}
+
+% =====================================================================
+\section{Problématique}
+
+Le prix d'un produit dérivé que l'on apprend dans les manuels repose sur deux hypothèses commodes : personne ne fait
+défaut, et l'argent s'emprunte gratuitement au taux sans risque. La crise de 2008 a rappelé brutalement qu'aucune des deux
+n'est vraie. Lehman Brothers était la contrepartie de centaines de milliers de contrats, et les banques qui avaient un
+contrat gagnant face à elle ont perdu une grande partie de ce gain le jour de sa faillite.
+
+Depuis, une banque ne se contente plus du prix « propre » d'un contrat. Elle lui applique une série de corrections, les
+\emph{XVA} (pour \emph{X valuation adjustments}), qui chiffrent le risque de défaut de la contrepartie, son propre risque de
+défaut et le coût de financement de la position. Ces corrections sont aujourd'hui inscrites dans les comptes des banques
+(norme IFRS~13) et elles mobilisent des équipes entières.
+
+Ce travail les calcule sur un cas d'école, un swap de taux d'intérêt à 10 ans, et répond à deux questions :
+
+\begin{cle}
+\centering\large\textbf{De combien le risque de défaut de la contrepartie change-t-il la valeur d'un swap ?\\[0.3em]
+Quelle part de cette correction disparaît avec du collatéral, et quelle part s'ajoute quand défaut et taux évoluent ensemble ?}
+\end{cle}
+
+La réponse tient en trois chiffres : le risque de contrepartie coûte environ 25 points de base du nominal, un seuil de
+collatéral à 1\,\% du nominal en efface 78\,\%, et une dépendance défavorable entre taux et crédit peut le doubler.
+
+% =====================================================================
+\section{Définitions des termes}
+
+\begin{defi}{Swap de taux d'intérêt}
+Contrat par lequel deux parties échangent des intérêts calculés sur un même montant de référence, le \textbf{nominal} $N$,
+qui n'est jamais échangé. L'une paie un taux \textbf{fixe} $K$, l'autre un taux \textbf{variable} qui suit le marché. Celui
+qui paie le fixe détient un \textbf{swap payeur} : il gagne quand les taux montent, puisqu'il reçoit alors davantage
+qu'il ne paie. Les swaps servent aux entreprises à transformer une dette à taux variable en dette à taux fixe.
+\end{defi}
+
+\begin{defi}{Taux de swap au pair}
+Taux fixe $K$ qui rend le contrat équitable à sa signature : la valeur actuelle de ce que l'on paie égale celle de ce que
+l'on reçoit, donc $V(0)=0$. La valeur du swap s'écarte ensuite de zéro au gré des mouvements de taux.
+\end{defi}
+
+\begin{defi}{Exposition}
+Montant que la banque perdrait si la contrepartie faisait défaut à la date $t$. Elle ne perd que si le contrat a pour elle une
+valeur positive : l'exposition vaut $V^+(t)=\max(V(t),0)$. Sa moyenne est l'\textbf{exposition attendue} $EE(t)$ ; son
+95\textsuperscript{e} centile est l'\textbf{exposition potentielle future} $PFE(t)$, une perte que l'on ne dépasse que
+dans 5\,\% des scénarios. Symétriquement, $ENE(t)$ est la moyenne de $V^-(t)=\max(-V(t),0)$, ce que la contrepartie
+perdrait si la banque faisait défaut.
+\end{defi}
+
+\begin{defi}{CVA, DVA, FVA}
+La \textbf{CVA} (\emph{credit valuation adjustment}) est la perte moyenne due au défaut de la contrepartie ; on la retranche
+du prix. La \textbf{DVA} (\emph{debit valuation adjustment}) en est le miroir : le gain lié au propre risque de défaut de la
+banque, qui cesserait de payer ce qu'elle doit. La \textbf{FVA} (\emph{funding valuation adjustment}) est le coût de
+financement d'une position non collatéralisée : quand le contrat vaut de l'argent à la banque, elle doit emprunter pour
+couvrir sa propre couverture, au-dessus du taux sans risque.
+\end{defi}
+
+\begin{defi}{Spread de CDS, taux de recouvrement, intensité de défaut}
+Le \textbf{spread de CDS} $s$ est le prix annuel d'une assurance contre le défaut d'une entreprise, en points de base
+(1\,pb $=0{,}01\,\%$). Le \textbf{taux de recouvrement} $R$ est la part de la créance récupérée après un défaut,
+souvent 40\,\%. L'\textbf{intensité de défaut} $\lambda$ est la probabilité instantanée de défaut ; on l'obtient par
+l'approximation classique $\lambda = s/(1-R)$, et la probabilité de défaut avant $t$ vaut $PD(t)=1-e^{-\lambda t}$.
+\end{defi}
+
+\begin{defi}{Collatéral et seuil de CSA}
+Un accord de collatéral (\emph{Credit Support Annex}, ou CSA) oblige la partie perdante à déposer des garanties, en
+général de l'argent, dès que la valeur du contrat dépasse un \textbf{seuil} $H$. Au-delà de ce seuil, la banque est
+protégée : son exposition est plafonnée à $H$.
+\end{defi}
+
+\begin{defi}{Risque de corrélation défavorable (wrong-way risk)}
+Situation où l'exposition et la probabilité de défaut augmentent en même temps. Exemple typique : une entreprise
+endettée à taux variable qui a acheté un swap à la banque voit sa santé financière se dégrader quand les taux montent,
+précisément au moment où la banque, payeuse de fixe, détient sur elle une créance qui grossit.
+\end{defi}
+
+% =====================================================================
+\section{Méthodes}
+
+\subsection{Modèle de taux}
+
+Le taux court $r_t$, taux d'intérêt instantané, suit le modèle de Vasicek (1977), un processus gaussien qui revient vers
+une moyenne de long terme $b$ à la vitesse $a$, avec une volatilité $\sigma$ :
+\[
+dr_t = a\,(b-r_t)\,dt + \sigma\,dW_t .
+\]
+Ce modèle a deux qualités précieuses ici. Sa loi de transition est connue exactement, ce qui permet de simuler sans erreur
+de discrétisation. Et le prix d'une obligation zéro-coupon s'écrit en formule fermée, ce qui permet de revaloriser le swap
+sur chaque trajectoire sans simulation imbriquée. Les paramètres sont illustratifs : $a=0{,}10$, $b=3\,\%$, $\sigma=1\,\%$,
+$r_0=2{,}5\,\%$. Comme $r_0<b$, les taux ont tendance à monter, ce qui favorise le swap payeur.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\linewidth, height=5.2cm, xmin=0, xmax=10, ymin=-1, ymax=7.8,
+  xlabel={Temps (années)}, ylabel={Taux court (\%)}, legend pos=north west, legend columns=2]
+\addplot[name path=haut, draw=none, forget plot] table[x=t, y=q95] {donnees/taux.dat};
+\addplot[name path=bas, draw=none, forget plot] table[x=t, y=q05] {donnees/taux.dat};
+\addplot[couleurA!15, forget plot] fill between[of=haut and bas];
+\addplot[serieA] table[x=t, y=q50] {donnees/taux.dat};
+\addlegendentry{médiane (bande 5\,\%--95\,\%)}
+\addplot[couleurB, line width=0.6pt] table[x=t, y=r1] {donnees/taux.dat};
+\addlegendentry{trajectoires simulées}
+\addplot[couleurC, line width=0.6pt, forget plot] table[x=t, y=r2] {donnees/taux.dat};
+\addplot[couleurD, line width=0.6pt, forget plot] table[x=t, y=r3] {donnees/taux.dat};
+\addplot[couleurE, line width=0.6pt, forget plot] table[x=t, y=r4] {donnees/taux.dat};
+\end{axis}
+\end{tikzpicture}
+\caption{Quatre trajectoires du taux court dans le modèle de Vasicek, et la bande qui contient 90\,\% des 40\,000
+scénarios. L'incertitude grandit avec l'horizon puis se stabilise sous l'effet du rappel vers la moyenne.}
+\label{fig:taux}
+\end{figure}
+
+\subsection{Démarche}
+
+La méthode suit cinq étapes, résumées sur la figure~\ref{fig:chaine}.
+\begin{enumerate}
+  \item \textbf{Simuler les taux} : 40\,000 trajectoires sur 10 ans, 240 pas de temps, avec des variables antithétiques
+  (chaque tirage $Z$ est accompagné de son opposé $-Z$, ce qui réduit la variance de l'estimateur).
+  \item \textbf{Revaloriser le swap} à chaque date trimestrielle et sur chaque trajectoire.
+  \item \textbf{Mesurer l'exposition} : $EE$, $ENE$ et $PFE$ à chaque date.
+  \item \textbf{Calculer les ajustements} CVA, DVA et FVA à partir des spreads de crédit et de financement.
+  \item \textbf{Tester deux variantes} : un plafond de collatéral, puis une intensité de défaut liée aux taux.
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=0.5cm, >=Stealth, every node/.style={font=\small}]
+\node[boite, text width=2.2cm] (a) {Taux\\Vasicek};
+\node[boite, text width=2.2cm, right=of a] (b) {Valeur\\du swap $V$};
+\node[boite, text width=2.2cm, right=of b] (c) {Exposition\\$EE$, $ENE$};
+\node[boite, text width=2.2cm, right=of c] (d) {CVA, DVA,\\FVA};
+\node[boite, text width=3.2cm, below=0.6cm of c] (e) {Collatéral $\min(V^+,H)$\\Corrélation $\lambda(r)$};
+\draw[->, thick] (a) -- (b); \draw[->, thick] (b) -- (c); \draw[->, thick] (c) -- (d);
+\draw[->, thick, dashed] (e) -- (c); \draw[->, thick, dashed] (e.east) -| (d.south);
+\end{tikzpicture}
+\caption{Chaîne de calcul. Les variantes (en pointillés) modifient l'exposition ou la probabilité de défaut.}
+\label{fig:chaine}
+\end{figure}
+
+Les paramètres de crédit sont eux aussi illustratifs : spread de 150\,pb pour la contrepartie, de 60\,pb pour la banque,
+recouvrement de 40\,\% pour les deux ; spreads de financement de 50\,pb à l'emprunt et de 20\,pb au prêt. La graine
+aléatoire est fixée à 42, de sorte que chaque exécution du code donne exactement les mêmes chiffres.
+
+% =====================================================================
+\section{Calculs}
+
+\subsection{Simulation exacte du taux court}
+
+Entre deux dates séparées de $\Delta$, la solution de l'équation de Vasicek est gaussienne. On passe donc de $r_t$ à
+$r_{t+\Delta}$ par
+\[
+r_{t+\Delta} = r_t\,e^{-a\Delta} + b\,\bigl(1-e^{-a\Delta}\bigr) + \sigma\sqrt{\frac{1-e^{-2a\Delta}}{2a}}\;Z,
+\qquad Z\sim\mathcal N(0,1).
+\]
+Le facteur d'actualisation stochastique $D(0,t)=\exp\bigl(-\int_0^t r_u\,du\bigr)$ s'obtient en intégrant chaque
+trajectoire par la méthode des trapèzes.
+
+\subsection{Prix zéro-coupon et valeur du swap}
+
+Dans le modèle de Vasicek, le prix en $t$ d'une obligation qui paie 1 en $t+\tau$ vaut
+\[
+P(t,t+\tau)=A(\tau)\,e^{-B(\tau)\,r_t},\qquad B(\tau)=\frac{1-e^{-a\tau}}{a},\qquad
+A(\tau)=\exp\!\Bigl[\Bigl(b-\frac{\sigma^2}{2a^2}\Bigr)\bigl(B(\tau)-\tau\bigr)-\frac{\sigma^2B(\tau)^2}{4a}\Bigr].
+\]
+La jambe variable d'un swap vaut toujours $N\,[1-P(t,T_n)]$ : c'est le résultat classique selon lequel une obligation à
+taux variable cote au pair à chaque date de paiement. La jambe fixe est une somme de coupons $K\delta$ actualisés, avec
+$\delta=0{,}25$ an. Juste après la date $t$, le swap payeur vaut donc
+\[
+V(t)=N\Bigl[\underbrace{1-P(t,T_n)}_{\text{jambe variable reçue}}-\underbrace{K\,\delta\sum_{T_j>t}P(t,T_j)}_{\text{jambe fixe payée}}\Bigr].
+\]
+Le taux fixe est choisi au pair, $K=\bigl(1-P(0,T_n)\bigr)/\bigl(\delta\sum_jP(0,T_j)\bigr)$, si bien que $V(0)=0$.
+Le code évalue cette expression sur les 40\,000 trajectoires d'un coup, par diffusion de tableaux NumPy.
+
+\subsection{Formules des ajustements}
+
+Sur la grille trimestrielle $t_0=0<t_1<\dots<t_{40}=10$, avec $\Delta PD(t_k)=PD(t_k)-PD(t_{k-1})$ :
+\begin{align*}
+\text{CVA} &= (1-R_C)\sum_k \mathbb E\bigl[D(0,t_k)\,V^+(t_k)\bigr]\,\Delta PD_C(t_k),\\
+\text{DVA} &= (1-R_B)\sum_k \mathbb E\bigl[D(0,t_k)\,V^-(t_k)\bigr]\,\Delta PD_B(t_k),\\
+\text{FVA} &= \sum_k \Bigl(s_{\text{emprunt}}\,\mathbb E\bigl[D\,V^+\bigr]-s_{\text{prêt}}\,\mathbb E\bigl[D\,V^-\bigr]\Bigr)(t_k)\,\Delta t .
+\end{align*}
+La lecture est intuitive : à chaque date, on multiplie ce que l'on perdrait (l'exposition actualisée, diminuée du
+recouvrement) par la probabilité que le défaut survienne précisément pendant cet intervalle. Avec des intensités de
+$2{,}5\,\%$ et $1\,\%$ par an, la contrepartie a 22\,\% de chances de faire défaut en 10 ans, la banque 9,5\,\%.
+
+\subsection{Les deux variantes}
+
+\textbf{Collatéral.} Avec un seuil $H$, l'exposition positive devient $\min(V^+,H)$ dans la formule de la CVA.
+
+\textbf{Corrélation défavorable.} L'intensité de défaut devient aléatoire et liée aux taux :
+\[
+\lambda_t=\lambda_0\,\exp\!\Bigl(\beta z_t-\frac{\beta^2}{2}\Bigr),\qquad z_t=\frac{r_t-\mathbb E[r_t]}{\operatorname{écart\text{-}type}(r_t)} .
+\]
+Comme $z_t$ est gaussien centré réduit, $\mathbb E[\lambda_t]=\lambda_0$ pour tout $\beta$ : la qualité de crédit moyenne
+ne change pas, seule la dépendance change. La survie se calcule trajectoire par trajectoire,
+$S(t)=\exp\bigl(-\int_0^t\lambda_u\,du\bigr)$, et la CVA devient $(1-R_C)\,\mathbb E\bigl[\sum_kD\,V^+\,\Delta PD\bigr]$.
+
+% =====================================================================
+\section{Résultats}
+
+\subsection{Validation}
+
+Le prix Monte-Carlo de l'obligation zéro-coupon à 10 ans vaut 0,77114, contre 0,77106 en formule fermée, soit un écart de
+0,010\,\%. La simulation des taux et de l'actualisation est donc fiable. Le taux de swap au pair ressort à 2,6062\,\%.
+
+\subsection{Profil d'exposition}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\linewidth, height=5.6cm, xmin=0, xmax=10, ymin=-5, ymax=13,
+  xlabel={Temps (années)}, ylabel={Exposition (\% du nominal)}, legend pos=north east,
+  /pgf/number format/precision=1]
+\addplot[serieD] table[x=t, y=pfe] {donnees/exposition.dat};
+\addlegendentry{$PFE$ 95\,\%}
+\addplot[serieA] table[x=t, y=ee] {donnees/exposition.dat};
+\addlegendentry{$EE$ (exposition positive attendue)}
+\addplot[serieB] table[x=t, y=ene] {donnees/exposition.dat};
+\addlegendentry{$-ENE$ (exposition négative attendue)}
+\addplot[repere] coordinates {(0,0) (10,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Profil d'exposition du swap payeur à 10 ans. Deux forces s'opposent : l'incertitude sur les taux augmente avec le
+temps, tandis que le nombre de flux restants diminue. D'où la forme en bosse.}
+\label{fig:expo}
+\end{figure}
+
+L'exposition attendue culmine à 3,0\,\% du nominal vers 3,75 ans, et la $PFE$ à 95\,\% à 11,5\,\% du nominal au même
+moment (figure~\ref{fig:expo}). L'$EE$ dépasse l'$ENE$ parce que les taux ont tendance à monter vers $b=3\,\%$ : le swap
+payeur a plus de chances de valoir de l'argent à la banque que l'inverse.
+
+\subsection{Ajustements sans collatéral}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lr}
+\toprule
+Ajustement & points de base du nominal \\
+\midrule
+CVA (erreur type Monte-Carlo 0,07) & 24,57 \\
+DVA & 10,03 \\
+FVA & 5,58 \\
+\midrule
+Ajustement total $-\text{CVA}+\text{DVA}-\text{FVA}$ & $-20{,}12$ \\
+\bottomrule
+\end{tabular}
+\caption{XVA du swap payeur à 10 ans, sans collatéral.}
+\label{tab:xva}
+\end{table}
+
+Le risque de contrepartie coûte 24,6\,pb du nominal, soit environ 246\,000\,€ sur un nominal de 100 millions. Le propre
+risque de la banque (DVA) en compense une partie, le financement en rajoute, et l'ajustement total atteint $-20$\,pb
+(tableau~\ref{tab:xva}). L'erreur type de 0,07\,pb montre que 40\,000 trajectoires suffisent largement.
+
+\subsection{Effet du collatéral et de la corrélation}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=g1, width=0.5\linewidth, height=5cm, ybar, bar width=14pt, ymin=0, ymax=30,
+  symbolic x coords={aucun,5\,\%,2\,\%,1\,\%,0{,}5\,\%}, xtick=data, xlabel={Seuil $H$ du CSA}, ylabel={CVA (pb)},
+  nodes near coords, nodes near coords style={font=\scriptsize}, title={\small Collatéral}, grid=none,
+  /pgf/number format/precision=1, /pgf/number format/fixed]
+\addplot[fill=couleurA, draw=black] coordinates {(aucun,24.57) (5\,\%,18.28) (2\,\%,9.72) (1\,\%,5.36) (0{,}5\,\%,2.82)};
+\end{axis}
+\begin{axis}[at={(g1.east)}, anchor=west, xshift=1.4cm, width=0.5\linewidth, height=5cm, ybar, bar width=14pt, ymin=0, ymax=62,
+  symbolic x coords={$-0{,}5$,$0$,$+0{,}5$,$+1$}, xtick=data, xlabel={Dépendance $\beta$}, ylabel={CVA (pb)},
+  nodes near coords, nodes near coords style={font=\scriptsize}, title={\small Corrélation taux--crédit}, grid=none,
+  /pgf/number format/precision=1, /pgf/number format/fixed]
+\addplot[fill=couleurB, draw=black] coordinates {($-0{,}5$,13.38) ($0$,24.57) ($+0{,}5$,38.79) ($+1$,52.31)};
+\end{axis}
+\end{tikzpicture}
+\caption{CVA selon le seuil de collatéral (à gauche) et selon la dépendance entre taux et intensité de défaut (à droite).}
+\label{fig:variantes}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrr@{\hspace{2.2em}}lrr}
+\toprule
+\multicolumn{3}{c}{Collatéral} & \multicolumn{3}{c}{Corrélation défavorable} \\
+\cmidrule(r{1.2em}){1-3}\cmidrule{4-6}
+Seuil $H$ & CVA (pb) & Variation & $\beta$ & CVA (pb) & Variation \\
+\midrule
+aucun & 24,57 & -- & $-0{,}5$ (favorable) & 13,38 & $-45{,}5\,\%$ \\
+5,0\,\% du nominal & 18,28 & $-25{,}6\,\%$ & $0$ (indépendance) & 24,57 & -- \\
+2,0\,\% & 9,72 & $-60{,}4\,\%$ & $+0{,}5$ (défavorable) & 38,79 & $+57{,}9\,\%$ \\
+1,0\,\% & 5,36 & $-78{,}2\,\%$ & $+1{,}0$ (défavorable) & 52,31 & $+112{,}9\,\%$ \\
+0,5\,\% & 2,82 & $-88{,}5\,\%$ & & & \\
+\bottomrule
+\end{tabular}
+\caption{Sensibilité de la CVA au collatéral et à la dépendance entre taux et crédit.}
+\label{tab:variantes}
+\end{table}
+
+Le collatéral est le levier le plus puissant : un seuil de 1\,\% du nominal efface 78\,\% de la CVA, car il coupe
+précisément la partie haute de la distribution de l'exposition, celle qui pèse le plus. À l'inverse, si le crédit de la
+contrepartie se dégrade quand les taux montent ($\beta>0$), l'exposition et la probabilité de défaut grimpent ensemble et
+la CVA double pour $\beta=1$, alors que la probabilité de défaut moyenne est inchangée (figure~\ref{fig:variantes},
+tableau~\ref{tab:variantes}).
+
+% =====================================================================
+\section{Conclusion et limites}
+
+\subsection{Réponse à la question}
+
+Sur ce swap payeur à 10 ans, le risque de défaut de la contrepartie coûte environ 25 points de base du nominal ; avec la
+DVA et le coût de financement, l'ajustement total atteint $-20$\,pb. Un accord de collatéral avec un seuil de 1\,\% du
+nominal en supprime près de 80\,\%. Mais la dépendance entre taux et crédit compte autant que le niveau du spread :
+quand le défaut devient plus probable précisément lorsque le contrat vaut le plus, la CVA peut doubler.
+
+\subsection{Ce qu'il faut retenir}
+
+\begin{itemize}
+  \item Le prix « propre » d'un dérivé n'est qu'un point de départ ; les XVA en sont une correction du même ordre que la
+  marge commerciale d'un swap.
+  \item L'exposition d'un swap a une forme en bosse, et c'est sa queue, non sa moyenne, que le collatéral neutralise.
+  \item Supposer l'indépendance entre exposition et défaut peut sous-estimer fortement le risque.
+\end{itemize}
+
+\subsection{Limites}
+
+\begin{itemize}
+  \item \textbf{Modèle de taux.} Vasicek à un facteur et à paramètres constants : il n'est pas calibré sur une courbe de
+  marché et autorise les taux négatifs. Le modèle de Hull-White, avec un $b$ dépendant du temps, reproduirait exactement
+  la courbe initiale.
+  \item \textbf{Une seule courbe} sert à l'actualisation et aux taux variables, alors que le marché en utilise deux depuis 2008.
+  \item \textbf{Collatéral idéalisé.} Le plafond est instantané ; un modèle réaliste ajoute une période de marge en
+  risque d'environ 10 jours, pendant laquelle l'exposition peut encore bouger, ainsi qu'un montant minimal de transfert.
+  \item \textbf{Défauts.} L'intensité est déterministe dans le cas de base, et la CVA et la DVA sont calculées séparément,
+  sans tenir compte de l'ordre des défauts (premier à faire défaut).
+  \item \textbf{Un seul contrat.} Le prolongement naturel est un ensemble de swaps compensables (\emph{netting set}),
+  pour mesurer le bénéfice de la compensation.
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,119 @@
+% Style commun des rapports de TP (noir et blanc, sobre et académique).
+% Usage : \usepackage{rapport-ash} puis \titrerapport{Titre}{Sous-titre}{Date}
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{rapport-ash}[2026/12/03 Style commun des rapports]
+
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[T1]{fontenc}
+\RequirePackage[french]{babel}
+\RequirePackage{lmodern,microtype}
+\RequirePackage[a4paper,margin=2.2cm,top=2.2cm,bottom=2.4cm]{geometry}
+\RequirePackage{amsmath,amssymb,booktabs,array,enumitem,xcolor,graphicx}
+\RequirePackage{tikz,pgfplots}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,patterns}
+\pgfplotsset{compat=1.18}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{caption,titlesec,fancyhdr}
+\RequirePackage[hidelinks]{hyperref}
+
+% ---------- Auteur ----------
+\newcommand{\auteurnom}{Bilal Ashraf}
+\newcommand{\auteurformation}{Master en Ingénierie Mathématique}
+\newcommand{\auteuruniv}{Université Côte d'Azur}
+
+% ---------- Paragraphes et listes ----------
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlist{itemsep=0.15em,topsep=0.3em}
+
+% ---------- Titres ----------
+\titleformat{\section}[block]{\Large\bfseries}{\thesection.}{0.6em}{}[\vspace{0.1em}\titlerule]
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.2em}{0.8em}
+\titlespacing*{\subsection}{0pt}{0.9em}{0.4em}
+
+% ---------- Légendes ----------
+\captionsetup{font=small,labelfont=bf,labelsep=period,margin=0.5cm}
+\addto\captionsfrench{\renewcommand{\tablename}{Tableau}}
+
+% ---------- En-tête et pied de page ----------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.3pt}
+\fancyfoot[L]{\footnotesize \auteurnom\ \textperiodcentered\ \auteurformation\ \textperiodcentered\ \auteuruniv}
+\fancyfoot[R]{\footnotesize \thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[L]{\footnotesize \auteurnom\ \textperiodcentered\ \auteurformation\ \textperiodcentered\ \auteuruniv}\fancyfoot[R]{\footnotesize \thepage}}
+
+% ---------- Bloc de titre ----------
+\newcommand{\titrerapport}[3]{%
+  \thispagestyle{plain}%
+  {\large\bfseries \auteurnom}\\[0.15em]
+  {\small \auteurformation\ \textperiodcentered\ \auteuruniv}\par
+  \vspace{0.4em}\rule{\linewidth}{0.8pt}\par\vspace{0.8em}
+  \begin{center}
+    {\Large\bfseries #1\par}\vspace{0.4em}
+    {\large\itshape #2\par}\vspace{0.3em}
+    {\small #3\par}
+  \end{center}
+  \vspace{-0.2em}\rule{\linewidth}{0.4pt}\par\vspace{0.4em}}
+
+% ---------- Encadrés ----------
+\newtcolorbox{defi}[1]{enhanced,breakable,colback=white,colframe=black,boxrule=0.5pt,arc=0pt,
+  colbacktitle=black!12,coltitle=black,fonttitle=\bfseries,title={#1},
+  left=6pt,right=6pt,top=3pt,bottom=3pt,before skip=5pt,after skip=5pt}
+\newtcolorbox{cle}{enhanced,colback=white,colframe=black,boxrule=1pt,arc=0pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,borderline={0.4pt}{2pt}{black}}
+
+% ---------- Graphiques ----------
+\pgfplotsset{every axis/.append style={grid=major, grid style={black!15}, axis line style={black},
+  tick label style={font=\small}, label style={font=\small}, legend style={font=\small, draw=black},
+  scaled ticks=false, /pgf/number format/use comma, /pgf/number format/1000 sep={\,}}}
+
+% ---------- Palette des illustrations ----------
+% Le texte, les titres, les encadrés et les tableaux restent en noir et blanc ;
+% la couleur est réservée aux figures. Teintes sobres, distinctes pour les daltoniens,
+% de luminosités différentes pour rester lisibles imprimées en gris.
+\definecolor{couleurA}{HTML}{1F5A8C}  % bleu profond
+\definecolor{couleurB}{HTML}{D9822B}  % orange
+\definecolor{couleurC}{HTML}{2E8B6E}  % vert
+\definecolor{couleurD}{HTML}{9C3D6B}  % prune
+\definecolor{couleurE}{HTML}{7A808C}  % gris neutre
+
+% ---------- Styles de trait communs ----------
+% Chaque série combine une couleur ET un motif de trait : la figure reste lisible en gris.
+\tikzset{
+  serieA/.style={couleurA, line width=1.1pt},                  % série principale : plein
+  serieB/.style={couleurB, line width=1.1pt, dashed},          % deuxième série : tirets
+  serieC/.style={couleurC, line width=1.1pt, densely dotted},  % troisième série : pointillés
+  serieD/.style={couleurD, line width=1.1pt, dashdotted},      % quatrième série : mixte
+  repere/.style={black!45, line width=0.6pt},                  % repères, cotes, lignes de lecture
+  boite/.style={draw=black, fill=black!4, align=center, font=\small, minimum height=1.2cm}}
+
+% ---------- Séries multiples, nuages de points, cartes de chaleur ----------
+% Séries en couleur : \begin{axis}[cycle list name=palette] ; version sans couleur : cycle list name=noir
+\pgfplotscreateplotcyclelist{palette}{
+  {couleurA, line width=1.1pt, mark=*, mark size=1.2pt},
+  {couleurB, line width=1.1pt, dashed, mark=square*, mark size=1.2pt, mark options={solid}},
+  {couleurC, line width=1.1pt, densely dotted, mark=triangle*, mark size=1.5pt, mark options={solid}},
+  {couleurD, line width=1.1pt, dashdotted, mark=diamond*, mark size=1.6pt, mark options={solid}},
+  {couleurE, line width=1.1pt, loosely dashed, mark=o, mark size=1.4pt, mark options={solid}}}
+\pgfplotscreateplotcyclelist{noir}{
+  {black, line width=1.1pt, mark=*, mark size=1.2pt},
+  {black, line width=1.1pt, dashed, mark=square*, mark size=1.2pt, mark options={solid}},
+  {black, line width=1.1pt, densely dotted, mark=triangle*, mark size=1.5pt, mark options={solid}},
+  {black!55, line width=1.1pt, dashdotted, mark=o, mark size=1.4pt, mark options={solid}}}
+% Nuage de points : \addplot[nuage] table {...};   (nuage=couleurB pour une seconde série)
+\pgfplotsset{nuage/.style={only marks, mark=*, mark size=1.2pt, color=#1, fill opacity=0.7, draw opacity=0.7},
+  nuage/.default=couleurA}
+% Spectrogramme ou carte de chaleur : \begin{axis}[spectre] \addplot[matrix plot*, ...]
+% Palette « chaleur » : blanc (faible) -> bleu -> prune (fort), monotone en luminosité.
+% Variante sans couleur : [spectre, colormap name=gris].
+\pgfplotsset{colormap={chaleur}{color(0cm)=(white); color(1cm)=(couleurA!45); color(2cm)=(couleurA); color(3cm)=(couleurD!70!black)},
+  colormap={gris}{gray(0cm)=(1); gray(1cm)=(0)},
+  spectre/.style={colormap name=chaleur, colorbar, colorbar style={font=\small}, axis on top, enlargelimits=false, grid=none}}
+% Images matplotlib : mêmes teintes, en hexadécimal
+% couleurA #1F5A8C, couleurB #D9822B, couleurC #2E8B6E, couleurD #9C3D6B, couleurE #7A808C.
+\endinput
