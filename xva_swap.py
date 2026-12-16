@@ -94,7 +94,7 @@ def cva_correlation_defavorable(actu, expo_pos, r_paie, grille, beta):
     """CVA avec une intensité de défaut stochastique corrélée au taux court.
 
     lambda_t = lambda_0 * exp(beta * z_t - beta^2 / 2),  z_t = r_t centré réduit,
-    de sorte que E[lambda_t] = lambda_0 pour tout beta (même qualité de crédit moyenne).
+    à t > 0. La normalisation vise une intensité moyenne constante. La survie peut varier.
     beta > 0 : le crédit de la contrepartie se dégrade quand les taux montent,
     d'où un risque de corrélation défavorable pour un swap payeur.
     """
@@ -105,6 +105,7 @@ def cva_correlation_defavorable(actu, expo_pos, r_paie, grille, beta):
     lam = lam0 * np.exp(beta * z - 0.5 * beta**2)
     integrale = np.cumsum(0.5 * (lam[:, 1:] + lam[:, :-1]) * np.diff(grille), axis=1)
     survie = np.hstack([np.ones((len(lam), 1)), np.exp(-integrale)])
+    print(f"beta = {beta:+.1f}   probabilité cumulée de défaut à 10 ans = {1 - survie[:, -1].mean():.2%}")
     d_pd = survie[:, :-1] - survie[:, 1:]
     return (1 - REC_C) * np.mean(np.sum(actu[:, 1:] * expo_pos[:, 1:] * d_pd, axis=1))
 

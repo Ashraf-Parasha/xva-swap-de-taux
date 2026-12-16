@@ -63,7 +63,7 @@ couvrir sa propre couverture, au-dessus du taux sans risque.
 \begin{defi}{Spread de CDS, taux de recouvrement, intensité de défaut}
 Le \textbf{spread de CDS} $s$ est le prix annuel d'une assurance contre le défaut d'une entreprise, en points de base
 (1\,pb $=0{,}01\,\%$). Le \textbf{taux de recouvrement} $R$ est la part de la créance récupérée après un défaut,
-souvent 40\,\%. L'\textbf{intensité de défaut} $\lambda$ est la probabilité instantanée de défaut ; on l'obtient par
+souvent 40\,\%. L'\textbf{intensité de défaut} $\lambda$ est le taux instantané de défaut conditionnel à la survie ; on l'obtient par
 l'approximation classique $\lambda = s/(1-R)$, et la probabilité de défaut avant $t$ vaut $PD(t)=1-e^{-\lambda t}$.
 \end{defi}
 
@@ -197,8 +197,7 @@ $2{,}5\,\%$ et $1\,\%$ par an, la contrepartie a 22\,\% de chances de faire déf
 \[
 \lambda_t=\lambda_0\,\exp\!\Bigl(\beta z_t-\frac{\beta^2}{2}\Bigr),\qquad z_t=\frac{r_t-\mathbb E[r_t]}{\operatorname{écart\text{-}type}(r_t)} .
 \]
-Comme $z_t$ est gaussien centré réduit, $\mathbb E[\lambda_t]=\lambda_0$ pour tout $\beta$ : la qualité de crédit moyenne
-ne change pas, seule la dépendance change. La survie se calcule trajectoire par trajectoire,
+Aux dates positives, la normalisation vise une intensité moyenne $\lambda_0$. La probabilité cumulée de défaut varie néanmoins. À dix ans, elle passe de 22,12\,\% pour $\beta=0$ à 20,37\,\% pour $\beta=1$ dans la simulation. On calcule la survie par trajectoire,
 $S(t)=\exp\bigl(-\int_0^t\lambda_u\,du\bigr)$, et la CVA devient $(1-R_C)\,\mathbb E\bigl[\sum_kD\,V^+\,\Delta PD\bigr]$.
 
 % =====================================================================
